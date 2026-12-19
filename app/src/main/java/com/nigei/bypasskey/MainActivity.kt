@@ -77,15 +77,13 @@ class MainActivity : AppCompatActivity() {
         startGlow()
         animateIn(gateScreen)
         pulse(startBtn)
-        pulse(goBtn)
     }
 
     private fun beginSession() {
         val n = nameInput.text.toString().trim()
         if (n.isBlank()) {
             Toast.makeText(this, "Nhập tên trước đã", Toast.LENGTH_SHORT).show()
-            shake(nameInput)
-            return
+            shake(nameInput); return
         }
         userName = n
         getSharedPreferences("user", MODE_PRIVATE).edit().putString("name", n).apply()
@@ -98,6 +96,7 @@ class MainActivity : AppCompatActivity() {
             mainScreen.translationY = 90f
             mainScreen.animate().alpha(1f).translationY(0f).setDuration(340)
                 .setInterpolator(OvershootInterpolator(1.1f)).start()
+            pulse(goBtn)
         }.start()
 
         status.text = "Đang bypass cho $n"
@@ -130,21 +129,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun animateIn(v: View) {
-        v.alpha = 0f
-        v.translationY = 60f
+        v.alpha = 0f; v.translationY = 60f
         v.animate().alpha(1f).translationY(0f).setDuration(420).start()
     }
 
     private fun pulse(v: View) {
-        val anim = ObjectAnimator.ofFloat(v, "scaleX", 1f, 1.04f, 1f).apply {
-            duration = 1400
-            repeatCount = ObjectAnimator.INFINITE
-            start()
+        ObjectAnimator.ofFloat(v, "scaleX", 1f, 1.03f, 1f).apply {
+            duration = 1500; repeatCount = ObjectAnimator.INFINITE; start()
         }
-        val anim2 = ObjectAnimator.ofFloat(v, "scaleY", 1f, 1.04f, 1f).apply {
-            duration = 1400
-            repeatCount = ObjectAnimator.INFINITE
-            start()
+        ObjectAnimator.ofFloat(v, "scaleY", 1f, 1.03f, 1f).apply {
+            duration = 1500; repeatCount = ObjectAnimator.INFINITE; start()
         }
     }
 
@@ -154,7 +148,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun flipStatus(text: String) {
-        status.animate().alpha(0f).setDuration(100).withEndAction {
+        status.animate().alpha(0f).setDuration(90).withEndAction {
             status.text = text
             status.animate().alpha(1f).setDuration(140).start()
         }.start()
@@ -220,7 +214,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showConfigDialog() {
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 32, 32, 32) }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 32, 32, 32)
+        }
 
         val nameEdit = EditText(this).apply {
             setText(userName); setTextColor(0xFFFFFFFF.toInt())
@@ -261,7 +258,9 @@ class MainActivity : AppCompatActivity() {
         layout.addView(depthLbl); layout.addView(depthBar)
         layout.addView(timeoutLbl); layout.addView(timeoutBar)
         layout.addView(headCheck)
-        layout.addView(TextView(this).apply { text = "Proxy (host:port mỗi dòng):"; setTextColor(0xFFFFFFFF.toInt()); setPadding(0, 16, 0, 4) })
+        layout.addView(TextView(this).apply {
+            text = "Proxy (host:port mỗi dòng):"; setTextColor(0xFFFFFFFF.toInt()); setPadding(0, 16, 0, 4)
+        })
         layout.addView(proxyInput)
 
         AlertDialog.Builder(this)
@@ -285,26 +284,47 @@ class MainActivity : AppCompatActivity() {
 
     fun evaluate(js: String) { web.evaluateJavascript(js, null) }
 
-    // Quét ngay lập tức không chờ vòng tick
     private fun forceScanLink() {
         web.evaluateJavascript("window.__captchaCleared = true; window.__nigeiRunning = false;", null)
-        profile?.let { web.evaluateJavascript(Automation.buildJs(it, cfg), null) }
-        // Thêm 1 lần quét tổng hợp trực tiếp
         web.evaluateJavascript("""
         (function(){
-          const out = [];
-          document.querySelectorAll('a[href]').forEach(a => {
-            const h = a.href || '';
-            if (/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox/i.test(h)) out.push(h);
-            if (/\/(go|link|redirect|out|download|solved|token)\//i.test(h)) out.push(h);
+          var out = [];
+          function add(v){
+            if(!v) return;
+            v = v.toString().trim();
+            if(v.length < 4) return;
+            if(/^javascript:/i.test(v)) return;
+            if(/^(https?:)?\/\/(www\.)?(google|facebook|twitter|youtube|instagram)\./i.test(v)) return;
+            if(out.indexOf(v) === -1) out.push(v);
+          }
+          document.querySelectorAll('a[href]').forEach(function(a){
+            var h = a.href || '';
+            if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox/i.test(h)) add(h);
+            if(/\/(go|link|redirect|out|download|solved|token|file|dl)\//i.test(h)) add(h);
           });
-          document.querySelectorAll('[onclick]').forEach(el => {
-            const m = (el.getAttribute('onclick')||'').match(/https?:\/\/[^\s'"<>]+/g);
-            if (m) m.forEach(u => out.push(u));
+          document.querySelectorAll('[onclick]').forEach(function(el){
+            var m = (el.getAttribute('onclick')||'').match(/https?:\/\/[^\s'"<>]+/g);
+            if(m) m.forEach(add);
           });
-          if (out.length) out.forEach(u => window.AndroidBridge.onKey(u));
+          document.querySelectorAll('[data-url],[data-href],[data-link]').forEach(function(el){
+            add(el.getAttribute('data-url') || el.getAttribute('data-href') || el.getAttribute('data-link'));
+          });
+          var scripts = document.querySelectorAll('script');
+          for(var i=0;i<scripts.length;i++){
+            var txt = scripts[i].innerHTML || '';
+            var matches = txt.match(/https?:\/\/[^\s'"<>]+/g);
+            if(matches) matches.forEach(function(u){
+              if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox/i.test(u)) add(u);
+            });
+          }
+          if(out.length > 0){
+            out.forEach(function(u){ if(window.AndroidBridge) window.AndroidBridge.onKey(u); });
+          } else {
+            if(window.AndroidBridge) window.AndroidBridge.onStep('CHƯA THẤY LINK - ĐANG CHỜ');
+          }
         })();
         """.trimIndent(), null)
+        profile?.let { web.evaluateJavascript(Automation.buildJs(it, cfg), null) }
     }
 
     private fun handleResult(rawLink: String) {
@@ -363,8 +383,7 @@ class MainActivity : AppCompatActivity() {
 
             val overlay = CaptchaOverlay(this@MainActivity, info) {
                 activeOverlay = null
-                flipStatus("Đang bypass cho $userName · đang lấy link...")
-                // Đánh dấu captcha đã qua để không kẹt lại, rồi quét link liền
+                flipStatus("Đang bypass cho $userName · đang quét link...")
                 forceScanLink()
             }
             activeOverlay = overlay
