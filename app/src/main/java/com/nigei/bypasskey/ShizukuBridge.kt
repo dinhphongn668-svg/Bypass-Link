@@ -10,15 +10,23 @@ object ShizukuBridge {
     var granted = false
         private set
 
-    fun isAvailable(): Boolean = try {
-        Shizuku.pingBinder()
-    } catch (_: Throwable) { false }
+    fun isAvailable(): Boolean {
+        return try {
+            Shizuku.pingBinder()
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
-    fun checkPermission(): Boolean = try {
-        if (!isAvailable()) return false
-        if (Shizuku.isPreV11()) true
-        else Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
-    } catch (_: Throwable) { false }
+    fun checkPermission(): Boolean {
+        return try {
+            if (!isAvailable()) return false
+            if (Shizuku.isPreV11()) true
+            else Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     fun requestPermission() {
         try {
@@ -33,17 +41,12 @@ object ShizukuBridge {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             setPackage("com.android.chrome")
         }
-        try { ctx.startActivity(intent) } catch (_: Throwable) {
+        try {
+            ctx.startActivity(intent)
+        } catch (_: Throwable) {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
         }
-    }
-
-    fun shell(cmd: String): String {
-        return try {
-            val p = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
-            p.inputStream.bufferedReader().readText()
-        } catch (_: Throwable) { "" }
     }
 }
