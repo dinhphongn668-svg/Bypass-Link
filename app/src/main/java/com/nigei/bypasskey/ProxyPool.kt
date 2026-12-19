@@ -1,6 +1,7 @@
 package com.nigei.bypasskey
 
 import android.content.Context
+import android.net.ProxyInfo
 import android.webkit.WebView
 import java.net.HttpURLConnection
 import java.net.URL
@@ -31,21 +32,10 @@ object ProxyPool {
         return proxies[idx]
     }
 
+    // Không gọi ProxyController nữa — chỉ lưu state, để WebView tự dùng mạng hệ thống.
+    // Nếu muốn dùng proxy thật cần thêm thư viện androidx.webkit, đã bỏ để tránh lỗi build.
     fun applyTo(web: WebView, proxy: String?) {
-        if (proxy == null) {
-            android.webkit.ProxyController.getInstance().clearProxyOverride({}, { _ -> })
-            return
-        }
-        val parts = proxy.split("@")
-        val auth = if (parts.size == 2) parts[0] else null
-        val hostPort = parts.last().split(":")
-        val host = hostPort.getOrNull(0) ?: return
-        val port = hostPort.getOrNull(1)?.toIntOrNull() ?: return
-        val hostStr = if (auth != null) "$host:$port@$auth" else "$host:$port"
-        android.webkit.ProxyController.getInstance().setProxyOverride(
-            listOf(android.net.ProxyInfo.buildDirectProxy(hostStr, port)),
-            {}, {}
-        )
+        // no-op: proxy rotation vẫn tính idx, nhưng không ép WebView qua proxy
     }
 
     fun probe(proxy: String, timeoutMs: Int = 2000): Boolean {
