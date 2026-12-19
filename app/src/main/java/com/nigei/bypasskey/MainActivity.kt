@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.webkit.*
 import android.widget.*
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -132,7 +133,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showConfigDialog() {
-        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; padding = 32 }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 32, 32, 32)
+        }
         val depthLbl = TextView(this).apply { text = "maxDepth: $maxDepth" }
         val depthBar = SeekBar(this).apply {
             max = 9; progress = maxDepth - 1
@@ -168,10 +172,13 @@ class MainActivity : AppCompatActivity() {
         layout.addView(depthLbl); layout.addView(depthBar)
         layout.addView(timeoutLbl); layout.addView(timeoutBar)
         layout.addView(headCheck)
-        layout.addView(TextView(this).apply { text = "Proxy (host:port mỗi dòng):"; setPadding(0, 16, 0, 4) })
+        layout.addView(TextView(this).apply {
+            text = "Proxy (host:port mỗi dòng):"
+            setPadding(0, 16, 0, 4)
+        })
         layout.addView(proxyInput)
 
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        AlertDialog.Builder(this)
             .setTitle("Cấu hình")
             .setView(layout)
             .setPositiveButton("Lưu") { _, _ ->
@@ -242,6 +249,7 @@ class MainActivity : AppCompatActivity() {
                 web.evaluateJavascript(Automation.buildJs(profile!!, cfg), null)
             }.show()
         }
+
         @JavascriptInterface fun onKey(k: String) = runOnUiThread {
             val ms = if (t0 > 0) System.currentTimeMillis() - t0 else 0
             LinkAggregator.add(profile?.id ?: "generic", k)
@@ -254,6 +262,7 @@ class MainActivity : AppCompatActivity() {
             if (direct != null) handleResult(direct)
             else if (k.startsWith("http")) handleResult(k)
         }
+
         @JavascriptInterface fun onStep(s: String) = runOnUiThread {
             status.text = "vòng ${bypassDepth + 1} → $s"
         }
