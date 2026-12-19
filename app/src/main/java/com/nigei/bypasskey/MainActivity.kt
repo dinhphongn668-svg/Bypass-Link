@@ -3,7 +3,9 @@ package com.nigei.bypasskey
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.OvershootInterpolator
@@ -36,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private var useHeadCheck = true
     private var headTimeoutMs = 1500
     private var activeOverlay: CaptchaOverlay? = null
+    private var targetUrl: String = ""
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
@@ -67,15 +70,35 @@ class MainActivity : AppCompatActivity() {
         startBtn.setOnClickListener { beginSession() }
         cfgBtn.setOnClickListener { showConfigDialog() }
 
-        if (!PermissionGate.hasOverlay(this)) {
-            status.text = "Cần cấp quyền hiển thị trên ứng dụng khác"
-            PermissionGate.requestOverlay(this)
-        }
-
+        requestAllPermissions()
         setupWeb()
         startGlow()
         animateIn(gateScreen)
         pulse(startBtn)
+
+        // Nhận link bắt được từ Accessibility
+        AutoAccessibilityService.onUrlFound = { url ->
+            runOnUiThread { if (url.contains("http")) processFoundLink(url) }
+        }
+    }
+
+    private fun requestAllPermissions() {
+        if (!PermissionGate.hasOverlay(this)) {
+            status.text = "Cần cấp quyền hiển thị trên ứng dụng khác"
+            PermissionGate.requestOverlay(this)
+        }
+        if (!isAccessibilityEnabled()) {
+            Toast.makeText(this, "Bật Accessibility cho Volt Blitz Dphong để auto bấm", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        if (ShizukuBridge.isAvailable() && !ShizukuBridge.checkPermission()) {
+            ShizukuBridge.requestPermission()
+        }
+    }
+
+    private fun isAccessibilityEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return enabled.contains(packageName + "/" + AutoAccessibilityService::class.java.name)
     }
 
     private fun beginSession() {
@@ -170,12 +193,6 @@ class MainActivity : AppCompatActivity() {
             "Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
         web.addJavascriptInterface(Bridge(), "AndroidBridge")
 
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onJsAlert(v: WebView?, url: String?, msg: String?, r: JsResult?): Boolean {
-                r?.confirm(); return true
-            }
-        }
-
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
                 val u = req?.url?.toString() ?: return false
@@ -218,22 +235,52 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Dán link vào", Toast.LENGTH_SHORT).show()
                 shake(urlInput); return@setOnClickListener
             }
-            activeOverlay?.dismiss(); activeOverlay = null
-            LinkChain.reset(); LinkAggregator.clear()
-            bypassDepth = 0; t0 = 0L; launched = false
-            loadConfig()
+            startBypass(u)
+        }
+    }
+
+    private fun startBypass(u: String) {
+        activeOverlay?.dismiss(); activeOverlay = null
+        LinkChain.reset(); LinkAggregator.clear()
+        bypassDepth = 0; t0 = 0L; launched = false
+        targetUrl = u
+        loadConfig()
+        profile = SiteRegistry.find(u)
+        flipStatus("Đang bypass cho $userName · mở link")
+
+        if (ShizukuBridge.isAvailable() && ShizukuBridge.checkPermission()) {
+            // Dùng Chrome thật để qua Cloudflare + Accessibility bắt link
+            status.text = "Đang bypass cho $userName · mở Chrome (Shizuku)"
+            ShizukuBridge.openChromeWithUrl(this, u)
+        } else {
+            // Fallback WebView
             ProxyPool.applyTo(web, ProxyPool.current())
-            profile = SiteRegistry.find(u)
-            flipStatus("Đang bypass cho $userName · mở link")
             web.loadUrl(u)
         }
     }
 
-    private fun showConfigDialog() {
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(32, 32, 32, 32)
+    private fun processFoundLink(url: String) {
+        if (url.contains("traffics") || url.contains("link4m") || url.contains("trafficuser")) return
+        if (LinkChain.isDirect(url)) {
+            if (!launched) {
+                launched = true
+                val ms = if (t0 > 0) System.currentTimeMillis() - t0 else 0
+                flipStatus("Đang bypass cho $userName · ✔ ${ms}ms → trình duyệt")
+                ShizukuBridge.openChromeWithUrl(this, url)
+            }
+        } else if (url.startsWith("http") && url != targetUrl && url != web.url) {
+            // link trung gian khác → nạp lại để đi tiếp
+            if (bypassDepth < maxDepth) {
+                bypassDepth++
+                LinkChain.push(url)
+                targetUrl = url
+                ShizukuBridge.openChromeWithUrl(this, url)
+            }
         }
+    }
+
+    private fun showConfigDialog() {
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 32, 32, 32) }
 
         val nameEdit = EditText(this).apply {
             setText(userName); setTextColor(0xFFFFFFFF.toInt())
@@ -264,20 +311,12 @@ class MainActivity : AppCompatActivity() {
         val headCheck = CheckBox(this).apply {
             text = "HEAD redirect check"; isChecked = useHeadCheck; setTextColor(0xFFFFFFFF.toInt())
         }
-        val proxyInput = EditText(this).apply {
-            hint = "Proxy list"; setHintTextColor(0xFF888888.toInt())
-            setTextColor(0xFFFFFFFF.toInt()); minLines = 3
-        }
 
         layout.addView(TextView(this).apply { text = "Tên người dùng"; setTextColor(0xFFFFFFFF.toInt()) })
         layout.addView(nameEdit)
         layout.addView(depthLbl); layout.addView(depthBar)
         layout.addView(timeoutLbl); layout.addView(timeoutBar)
         layout.addView(headCheck)
-        layout.addView(TextView(this).apply {
-            text = "Proxy (host:port mỗi dòng):"; setTextColor(0xFFFFFFFF.toInt()); setPadding(0, 16, 0, 4)
-        })
-        layout.addView(proxyInput)
 
         AlertDialog.Builder(this)
             .setTitle("Volt Blitz Dphong · Cấu hình")
@@ -291,7 +330,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 useHeadCheck = headCheck.isChecked
                 saveConfig()
-                ProxyPool.save(this, proxyInput.text.toString().split("\n").map { it.trim() }.filter { it.isNotBlank() })
                 Toast.makeText(this, "Đã lưu", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Hủy", null)
@@ -302,35 +340,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun forceScanLink() {
         web.evaluateJavascript("window.__captchaCleared = true; window.__nigeiRunning = false;", null)
-        web.evaluateJavascript("""
-        (function(){
-          var out = [];
-          function add(v){
-            if(!v) return;
-            v = v.toString().trim();
-            if(v.length < 8) return;
-            if(/^javascript:/i.test(v)) return;
-            if(/^(https?:)?\/\/(www\.)?(google\.com|facebook\.com|twitter\.com|youtube\.com|instagram\.com|cloudflare\.com)$/i.test(v)) return;
-            if(/traffics\d*\.com\/[A-Za-z0-9]{5,8}$/i.test(v) && !/\/go\/|\/r\//i.test(v)) return;
-            if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox|fshare|gofile/i.test(v) || /^[a-zA-Z0-9_\-]{16,}$/.test(v)) add(v);
-          }
-          document.querySelectorAll('a[href]').forEach(function(a){ add(a.href); });
-          document.querySelectorAll('[onclick]').forEach(function(el){
-            var m = (el.getAttribute('onclick')||'').match(/https?:\/\/[^\s'"<>]+/g);
-            if(m) m.forEach(add);
-          });
-          document.querySelectorAll('script').forEach(function(sc){
-            var m = (sc.innerHTML||'').match(/https?:\/\/[^\s'"<>]+/g);
-            if(m) m.forEach(add);
-          });
-          if(out.length > 0){
-            out.forEach(function(u){ if(window.AndroidBridge) window.AndroidBridge.onKey(u); });
-          } else {
-            if(window.AndroidBridge) window.AndroidBridge.onStep('ĐANG LẤY MÃ...');
-          }
-        })();
-        """.trimIndent(), null)
         profile?.let { web.evaluateJavascript(Automation.buildJs(it, cfg), null) }
+        // Bấm thử bằng Accessibility nếu đang có cửa sổ Chrome
+        AutoAccessibilityService.instance?.clickText(listOf("NHẬP MÃ XÁC NHẬN", "Nhập mã xác nhận", "XÁC NHẬN", "LẤY LINK", "Lấy mã"))
     }
 
     private fun handleResult(rawLink: String) {
@@ -345,37 +357,24 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (launched) return@runOnUiThread
                 val finalUrl = res.finalUrl
-
-                if (res.direct || LinkChain.isDirect(finalUrl)) {
+                if (LinkChain.isDirect(finalUrl)) {
                     launched = true
                     val ms = if (t0 > 0) System.currentTimeMillis() - t0 else 0
                     flipStatus("Đang bypass cho $userName · ✔ ${ms}ms → trình duyệt")
-                    IntentLauncher.open(this, finalUrl)
-                    return@runOnUiThread
-                }
-
-                val stillShort = res.stillShortener || LinkChain.isShortener(finalUrl)
-                if (stillShort) {
-                    if (bypassDepth >= maxDepth) {
-                        launched = true
-                        flipStatus("Đang bypass cho $userName · hết vòng → SORRY USER")
-                        WarningPage.showIn(web, finalUrl, maxDepth)
-                        return@runOnUiThread
-                    }
+                    ShizukuBridge.openChromeWithUrl(this, finalUrl)
+                } else if (bypassDepth >= maxDepth) {
+                    launched = true
+                    flipStatus("Đang bypass cho $userName · hết vòng → SORRY USER")
+                    WarningPage.showIn(web, finalUrl, maxDepth)
+                } else {
                     bypassDepth++
                     LinkChain.push(finalUrl)
-                    LinkAggregator.clear()
-                    flipStatus("Đang bypass cho $userName · vòng ${bypassDepth + 1}/$maxDepth")
+                    targetUrl = finalUrl
                     profile = SiteRegistry.find(finalUrl)
                     launched = false
                     web.evaluateJavascript("window.__nigeiRunning = false; window.__captchaCleared = false;", null)
                     web.loadUrl(finalUrl)
-                    return@runOnUiThread
                 }
-
-                launched = true
-                flipStatus("Đang bypass cho $userName · ✔ mở trình duyệt")
-                IntentLauncher.open(this, finalUrl)
             }
         }.start()
     }
@@ -386,7 +385,6 @@ class MainActivity : AppCompatActivity() {
             if (activeOverlay != null) return@runOnUiThread
             val info = CaptchaDetector.detect(web, sel)
             flipStatus("Đang bypass cho $userName · xử lý captcha [${info.type}]")
-
             val overlay = CaptchaOverlay(this@MainActivity, info) {
                 activeOverlay = null
                 flipStatus("Đang bypass cho $userName · đang lấy mã...")
@@ -401,12 +399,10 @@ class MainActivity : AppCompatActivity() {
             val ms = if (t0 > 0) System.currentTimeMillis() - t0 else 0
             LinkAggregator.add(profile?.id ?: "generic", k)
             flipStatus("Đang bypass cho $userName · ✔ ${ms}ms | ${k.take(40)}")
-
             val best = LinkAggregator.best() ?: return@runOnUiThread
             (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                 .setPrimaryClip(android.content.ClipData.newPlainText("k", best))
             History.save(this@MainActivity, profile?.id ?: "generic", best)
-
             val direct = LinkAggregator.all().map { it.second }.firstOrNull { LinkChain.isDirect(it) }
             if (direct != null) handleResult(direct)
             else if (k.startsWith("http")) handleResult(k)
