@@ -181,9 +181,7 @@ class MainActivity : AppCompatActivity() {
                 val u = req?.url?.toString() ?: return false
                 if (u.startsWith("http")) {
                     val dst = SiteRegistry.find(u)
-                    if (dst.id != profile?.id && u != web.url) {
-                        profile = SiteRegistry.find(u)
-                    }
+                    if (dst.id != profile?.id) profile = dst
                 }
                 return false
             }
@@ -310,35 +308,25 @@ class MainActivity : AppCompatActivity() {
           function add(v){
             if(!v) return;
             v = v.toString().trim();
-            if(v.length < 4) return;
+            if(v.length < 8) return;
             if(/^javascript:/i.test(v)) return;
-            if(/^(https?:)?\/\/(www\.)?(google|facebook|twitter|youtube|instagram)\./i.test(v)) return;
-            if(out.indexOf(v) === -1) out.push(v);
+            if(/^(https?:)?\/\/(www\.)?(google\.com|facebook\.com|twitter\.com|youtube\.com|instagram\.com|cloudflare\.com)$/i.test(v)) return;
+            if(/traffics\d*\.com\/[A-Za-z0-9]{5,8}$/i.test(v) && !/\/go\/|\/r\//i.test(v)) return;
+            if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox|fshare|gofile/i.test(v) || /^[a-zA-Z0-9_\-]{16,}$/.test(v)) add(v);
           }
-          document.querySelectorAll('a[href]').forEach(function(a){
-            var h = a.href || '';
-            if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox|fshare|gofile/i.test(h)) add(h);
-            if(/\/(go|link|redirect|out|download|solved|token|file|dl)\//i.test(h)) add(h);
-          });
+          document.querySelectorAll('a[href]').forEach(function(a){ add(a.href); });
           document.querySelectorAll('[onclick]').forEach(function(el){
             var m = (el.getAttribute('onclick')||'').match(/https?:\/\/[^\s'"<>]+/g);
             if(m) m.forEach(add);
           });
-          document.querySelectorAll('[data-url],[data-href],[data-link]').forEach(function(el){
-            add(el.getAttribute('data-url') || el.getAttribute('data-href') || el.getAttribute('data-link'));
+          document.querySelectorAll('script').forEach(function(sc){
+            var m = (sc.innerHTML||'').match(/https?:\/\/[^\s'"<>]+/g);
+            if(m) m.forEach(add);
           });
-          var scripts = document.querySelectorAll('script');
-          for(var i=0;i<scripts.length;i++){
-            var txt = scripts[i].innerHTML || '';
-            var matches = txt.match(/https?:\/\/[^\s'"<>]+/g);
-            if(matches) matches.forEach(function(u){
-              if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox|fshare|gofile|\/go\/|\/link\//i.test(u)) add(u);
-            });
-          }
           if(out.length > 0){
             out.forEach(function(u){ if(window.AndroidBridge) window.AndroidBridge.onKey(u); });
           } else {
-            if(window.AndroidBridge) window.AndroidBridge.onStep('ĐANG TÌM LINK...');
+            if(window.AndroidBridge) window.AndroidBridge.onStep('ĐANG LẤY MÃ...');
           }
         })();
         """.trimIndent(), null)
@@ -401,7 +389,7 @@ class MainActivity : AppCompatActivity() {
 
             val overlay = CaptchaOverlay(this@MainActivity, info) {
                 activeOverlay = null
-                flipStatus("Đang bypass cho $userName · đang quét link...")
+                flipStatus("Đang bypass cho $userName · đang lấy mã...")
                 forceScanLink()
             }
             activeOverlay = overlay
