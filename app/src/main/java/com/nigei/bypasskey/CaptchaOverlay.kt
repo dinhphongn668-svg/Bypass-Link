@@ -4,9 +4,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.view.*
 import android.widget.*
 
@@ -24,19 +21,16 @@ class CaptchaOverlay(
 
     fun show() {
         if (bubble != null) return
-
-        // Nút nổi nhỏ gọn — nằm sát mép phải, không che bàn phím
         val tv = TextView(ctx).apply {
-            text = "🛡 CAPTCHA"
+            text = "🛡 XỬ LÝ"
             setTextColor(Color.BLACK)
             textSize = 12f
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(14), dp(8), dp(14), dp(8))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#00E676"))
                 cornerRadius = dp(24).toFloat()
             }
         }
-
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -45,10 +39,8 @@ class CaptchaOverlay(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = dp(8)
-            y = dp(120)
+            x = dp(8); y = dp(140)
         }
-
         tv.setOnClickListener { togglePanel() }
         wm.addView(tv, params)
         bubble = tv
@@ -56,9 +48,9 @@ class CaptchaOverlay(
 
     private fun togglePanel() {
         if (expanded) { closePanel(); return }
+
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0A0A0A"))
             setPadding(dp(16), dp(12), dp(16), dp(12))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#0A0A0A"))
@@ -66,26 +58,20 @@ class CaptchaOverlay(
                 setStroke(dp(1), Color.parseColor("#00E676"))
             }
         }
-
         root.addView(TextView(ctx).apply {
             text = "[${info.type.uppercase()}] ${info.pageDomain}"
-            setTextColor(Color.parseColor("#00E676"))
-            textSize = 13f
+            setTextColor(Color.parseColor("#00E676")); textSize = 13f
         })
         root.addView(TextView(ctx).apply {
-            text = info.instruction
-            setTextColor(Color.WHITE)
-            textSize = 12f
-            setPadding(0, dp(6), 0, dp(8))
+            text = info.instruction; setTextColor(Color.WHITE); textSize = 12f
+            setPadding(0, dp(6), 0, dp(10))
         })
 
         when (info.type) {
             "text", "image" -> {
                 val input = EditText(ctx).apply {
-                    hint = "Nhập captcha"
-                    setHintTextColor(Color.GRAY)
-                    setTextColor(Color.WHITE)
-                    textSize = 13f
+                    hint = "Nhập mã captcha"
+                    setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 13f
                 }
                 root.addView(input)
                 root.addView(Button(ctx).apply {
@@ -100,21 +86,17 @@ class CaptchaOverlay(
                         })();
                         """.trimIndent()
                         (ctx as MainActivity).evaluate(js)
-                        closePanel()
-                        bubble?.let { wm.removeView(it); bubble = null }
-                        onResolved()
+                        dismissBubble(); closePanel(); onResolved()
                     }
                 })
             }
             else -> {
                 root.addView(Button(ctx).apply {
-                    text = "XONG — BẤM VÀO WEBVIEW"
+                    text = "TÔI ĐÃ BẤM XONG TRONG WEBVIEW"
                     setTextColor(Color.BLACK)
                     backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00E676"))
                     setOnClickListener {
-                        closePanel()
-                        bubble?.let { wm.removeView(it); bubble = null }
-                        onResolved()
+                        dismissBubble(); closePanel(); onResolved()
                     }
                 })
             }
@@ -135,9 +117,8 @@ class CaptchaOverlay(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = dp(220)  // cao lên để không đè bàn phím
+            y = dp(260)
         }
-
         wm.addView(root, params)
         panel = root
         expanded = true
@@ -145,13 +126,15 @@ class CaptchaOverlay(
 
     private fun closePanel() {
         panel?.let { wm.removeView(it) }
-        panel = null
-        expanded = false
+        panel = null; expanded = false
+    }
+
+    private fun dismissBubble() {
+        bubble?.let { wm.removeView(it) }
+        bubble = null
     }
 
     fun dismiss() {
-        closePanel()
-        bubble?.let { wm.removeView(it) }
-        bubble = null
+        closePanel(); dismissBubble()
     }
 }
