@@ -22,7 +22,7 @@ class CaptchaOverlay(
     fun show() {
         if (bubble != null) return
         val tv = TextView(ctx).apply {
-            text = "🛡 XỬ LÝ"
+            text = "🛡 XÁC MINH"
             setTextColor(Color.BLACK)
             textSize = 12f
             setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -75,7 +75,7 @@ class CaptchaOverlay(
                 }
                 root.addView(input)
                 root.addView(Button(ctx).apply {
-                    text = "GỬI"
+                    text = "XÁC MINH"
                     setTextColor(Color.BLACK)
                     backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00E676"))
                     setOnClickListener {
@@ -86,17 +86,17 @@ class CaptchaOverlay(
                         })();
                         """.trimIndent()
                         (ctx as MainActivity).evaluate(js)
-                        dismissBubble(); closePanel(); onResolved()
+                        fullDismiss(); onResolved()
                     }
                 })
             }
             else -> {
                 root.addView(Button(ctx).apply {
-                    text = "TÔI ĐÃ BẤM XONG TRONG WEBVIEW"
+                    text = "XÁC MINH"
                     setTextColor(Color.BLACK)
                     backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00E676"))
                     setOnClickListener {
-                        dismissBubble(); closePanel(); onResolved()
+                        fullDismiss(); onResolved()
                     }
                 })
             }
@@ -106,7 +106,7 @@ class CaptchaOverlay(
             text = "ẨN BẢNG"
             setTextColor(Color.WHITE)
             backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#333333"))
-            setOnClickListener { closePanel() }
+            setOnClickListener { fullDismiss() }
         })
 
         val params = WindowManager.LayoutParams(
@@ -134,7 +134,11 @@ class CaptchaOverlay(
         bubble = null
     }
 
-    fun dismiss() {
+    private fun fullDismiss() {
         closePanel(); dismissBubble()
+    }
+
+    fun dismiss() {
+        fullDismiss()
     }
 }
