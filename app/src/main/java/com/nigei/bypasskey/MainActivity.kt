@@ -39,7 +39,12 @@ class MainActivity : AppCompatActivity() {
         goBtn = findViewById(R.id.goBtn)
         ProxyPool.load(this)
         loadConfig()
-        if (!checkPermissionsFirst()) return
+
+        // Chỉ cần overlay cho CaptchaOverlay — không bắt buộc notification nữa
+        if (!PermissionGate.hasOverlay(this)) {
+            status.text = "Cần cấp quyền hiển thị trên ứng dụng khác"
+            PermissionGate.requestOverlay(this)
+        }
         setupWeb()
     }
 
@@ -58,35 +63,13 @@ class MainActivity : AppCompatActivity() {
             .apply()
     }
 
-    private fun checkPermissionsFirst(): Boolean {
-        val missing = PermissionGate.missing(this)
-        if (missing.isEmpty()) return true
-        status.text = "Cần cấp quyền: ${missing.joinToString(", ")}"
-        goBtn.isEnabled = false
-        if (!PermissionGate.hasOverlay(this)) {
-            Toast.makeText(this, "Cấp quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show()
-            PermissionGate.requestOverlay(this)
-            return false
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
-        }
-        PermissionGate.markAsked(this)
-        return false
-    }
-
     override fun onResume() {
         super.onResume()
-        if (::web.isInitialized.not() && checkPermissionsFirst()) {
-            goBtn.isEnabled = true
-            setupWeb()
-        } else if (::goBtn.isInitialized) {
-            goBtn.isEnabled = true
-        }
+        if (::goBtn.isInitialized) goBtn.isEnabled = true
     }
 
     private fun setupWeb() {
+        web.setBackgroundColor(0xFF000000.toInt())
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.cacheMode = WebSettings.LOAD_DEFAULT
@@ -137,7 +120,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 32, 32, 32)
         }
-        val depthLbl = TextView(this).apply { text = "maxDepth: $maxDepth" }
+        val depthLbl = TextView(this).apply { text = "maxDepth: $maxDepth"; setTextColor(0xFFFFFFFF.toInt()) }
         val depthBar = SeekBar(this).apply {
             max = 9; progress = maxDepth - 1
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -149,7 +132,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(sb: SeekBar?) {}
             })
         }
-        val timeoutLbl = TextView(this).apply { text = "HEAD timeout: ${headTimeoutMs}ms" }
+        val timeoutLbl = TextView(this).apply { text = "HEAD timeout: ${headTimeoutMs}ms"; setTextColor(0xFFFFFFFF.toInt()) }
         val timeoutBar = SeekBar(this).apply {
             max = 25; progress = (headTimeoutMs - 500) / 100
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -164,9 +147,12 @@ class MainActivity : AppCompatActivity() {
         val headCheck = CheckBox(this).apply {
             text = "HEAD redirect check"
             isChecked = useHeadCheck
+            setTextColor(0xFFFFFFFF.toInt())
         }
         val proxyInput = EditText(this).apply {
             hint = "Proxy list (mỗi dòng 1 proxy host:port)"
+            setHintTextColor(0xFF888888.toInt())
+            setTextColor(0xFFFFFFFF.toInt())
             minLines = 3
         }
         layout.addView(depthLbl); layout.addView(depthBar)
@@ -174,6 +160,7 @@ class MainActivity : AppCompatActivity() {
         layout.addView(headCheck)
         layout.addView(TextView(this).apply {
             text = "Proxy (host:port mỗi dòng):"
+            setTextColor(0xFFFFFFFF.toInt())
             setPadding(0, 16, 0, 4)
         })
         layout.addView(proxyInput)
