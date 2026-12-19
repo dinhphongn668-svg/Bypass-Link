@@ -32,11 +32,10 @@ class MainActivity : AppCompatActivity() {
     private var t0 = 0L
     private var launched = false
     private var bypassDepth = 0
-    private var maxDepth = 4
+    private var maxDepth = 5
     private var useHeadCheck = true
     private var headTimeoutMs = 1500
     private var activeOverlay: CaptchaOverlay? = null
-    private var glowAnim: ValueAnimator? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
@@ -104,7 +103,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadConfig() {
         val sp = getSharedPreferences("cfg", MODE_PRIVATE)
-        maxDepth = sp.getInt("maxDepth", 4)
+        maxDepth = sp.getInt("maxDepth", 5)
         useHeadCheck = sp.getBoolean("headCheck", true)
         headTimeoutMs = sp.getInt("headTimeout", 1500)
     }
@@ -118,7 +117,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startGlow() {
-        glowAnim = ValueAnimator.ofFloat(0.2f, 1f).apply {
+        ValueAnimator.ofFloat(0.2f, 1f).apply {
             duration = 1100
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
@@ -165,14 +164,33 @@ class MainActivity : AppCompatActivity() {
         web.settings.domStorageEnabled = true
         web.settings.databaseEnabled = true
         web.settings.cacheMode = WebSettings.LOAD_DEFAULT
+        web.settings.javaScriptCanOpenWindowsAutomatically = true
+        web.settings.setSupportMultipleWindows(false)
         web.settings.userAgentString =
             "Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
         web.addJavascriptInterface(Bridge(), "AndroidBridge")
 
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onJsAlert(v: WebView?, url: String?, msg: String?, r: JsResult?): Boolean {
+                r?.confirm(); return true
+            }
+        }
+
         web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                val u = req?.url?.toString() ?: return false
+                if (u.startsWith("http")) {
+                    val dst = SiteRegistry.find(u)
+                    if (dst.id != profile?.id && u != web.url) {
+                        profile = SiteRegistry.find(u)
+                    }
+                }
+                return false
+            }
+
             override fun onPageStarted(v: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 super.onPageStarted(v, url, favicon)
-                flipStatus("Đang bypass cho $userName · tải trang...")
+                flipStatus("Đang bypass cho $userName · tải ${url?.substringAfter("//")?.substringBefore("/") ?: "..."}")
             }
 
             override fun onPageFinished(v: WebView?, url: String?) {
@@ -299,7 +317,7 @@ class MainActivity : AppCompatActivity() {
           }
           document.querySelectorAll('a[href]').forEach(function(a){
             var h = a.href || '';
-            if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox/i.test(h)) add(h);
+            if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox|fshare|gofile/i.test(h)) add(h);
             if(/\/(go|link|redirect|out|download|solved|token|file|dl)\//i.test(h)) add(h);
           });
           document.querySelectorAll('[onclick]').forEach(function(el){
@@ -314,13 +332,13 @@ class MainActivity : AppCompatActivity() {
             var txt = scripts[i].innerHTML || '';
             var matches = txt.match(/https?:\/\/[^\s'"<>]+/g);
             if(matches) matches.forEach(function(u){
-              if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox/i.test(u)) add(u);
+              if(/\.(apk|zip|rar)|mediafire|drive\.google|mega\.nz|dropbox|fshare|gofile|\/go\/|\/link\//i.test(u)) add(u);
             });
           }
           if(out.length > 0){
             out.forEach(function(u){ if(window.AndroidBridge) window.AndroidBridge.onKey(u); });
           } else {
-            if(window.AndroidBridge) window.AndroidBridge.onStep('CHƯA THẤY LINK - ĐANG CHỜ');
+            if(window.AndroidBridge) window.AndroidBridge.onStep('ĐANG TÌM LINK...');
           }
         })();
         """.trimIndent(), null)
@@ -333,7 +351,7 @@ class MainActivity : AppCompatActivity() {
         if (launched) return
 
         Thread {
-            val res = if (useHeadCheck) RedirectChecker.follow(picked, 5, headTimeoutMs)
+            val res = if (useHeadCheck) RedirectChecker.follow(picked, 6, headTimeoutMs)
             else RedirectChecker.Result(picked, 0, LinkChain.isShortener(picked), LinkChain.isDirect(picked))
 
             runOnUiThread {
