@@ -8,12 +8,14 @@ object Automation {
         (function() {
           if (window.__nigeiRunning) return;
           window.__nigeiRunning = true;
+          window.__captchaCleared = false;
           const CFG = { tick: ${cfg.tickMs}, captcha: [$captchaJson], keys: [$keyJson] };
           const log = (s) => window.AndroidBridge && window.AndroidBridge.onStep(s);
           const visible = (el) => el && el.offsetParent !== null;
           const norm = (s) => (s || '').toString().toLowerCase().replace(/\s+/g, ' ').trim();
 
           function findCaptcha() {
+            if (window.__captchaCleared) return null;
             for (const s of CFG.captcha) {
               try {
                 const els = document.querySelectorAll(s);
@@ -42,6 +44,17 @@ object Automation {
                 });
               } catch (e) {}
             }
+            // Quét thêm link rút gọn nội bộ và tham số chứa URL đích
+            document.querySelectorAll('a[href]').forEach(a => {
+              if (!visible(a)) return;
+              const h = a.href || '';
+              if (/\/(go|link|redirect|out|download|solved|token)\//i.test(h) && !/javascript:/i.test(h)) out.add(h);
+            });
+            document.querySelectorAll('[onclick]').forEach(el => {
+              const oc = el.getAttribute('onclick') || '';
+              const m = oc.match(/https?:\/\/[^\s'"<>]+/g);
+              if (m) m.forEach(u => out.add(u));
+            });
             return [...out];
           }
 
@@ -90,10 +103,10 @@ object Automation {
             if (location.href !== lastUrl) {
               lastUrl = location.href;
               idle = 0;
+              window.__captchaCleared = false;
               log('PAGE:' + location.hostname);
             }
 
-            // captcha còn hiện -> báo một lần, chờ user
             const c = findCaptcha();
             if (c) {
               window.AndroidBridge.onCaptcha(c.selector);
@@ -112,8 +125,7 @@ object Automation {
             const clicked = clickAnyActionButton();
             if (!clicked) {
               idle++;
-              if (idle >= 8) {
-                // cố cuộn xuống tìm nút hoặc link ẩn
+              if (idle >= 6) {
                 window.scrollBy(0, window.innerHeight * 0.7);
                 idle = 0;
               }
@@ -122,8 +134,8 @@ object Automation {
             setTimeout(tick, CFG.tick);
           }
 
-          if (document.readyState === 'complete') setTimeout(tick, 700);
-          else window.addEventListener('load', () => setTimeout(tick, 700));
+          if (document.readyState === 'complete') setTimeout(tick, 500);
+          else window.addEventListener('load', () => setTimeout(tick, 500));
         })();
         """.trimIndent()
     }
