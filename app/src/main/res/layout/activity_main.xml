@@ -4,7 +4,6 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <!-- MÀN HÌNH NHẬP TÊN -->
     <LinearLayout
         android:id="@+id/gateScreen"
         android:layout_width="match_parent"
@@ -58,7 +57,6 @@
             android:backgroundTint="#00E676"/>
     </LinearLayout>
 
-    <!-- MÀN HÌNH BYPASS -->
     <LinearLayout
         android:id="@+id/mainScreen"
         android:layout_width="match_parent"
