@@ -36,15 +36,15 @@ object CaptchaDetector {
     }
 
     private fun instruction(type: String) = when (type) {
-        "recaptcha" -> "reCAPTCHA đang mở trong WebView. Bấm ô 'I'm not a robot' hoặc chọn ảnh → xong bấm nút XÁC MINH."
+        "recaptcha" -> "Bấm ô 'I'm not a robot' hoặc chọn ảnh trong WebView → xong bấm XÁC MINH."
         "hcaptcha" -> "Chọn ảnh hCaptcha → Verify → bấm XÁC MINH."
-        "turnstile" -> "Tích ô Cloudflare 'Verify you are human' → bấm XÁC MINH."
+        "turnstile" -> "Tích ô Cloudflare → bấm XÁC MINH."
         "funcaptcha" -> "Xoay/ghép hình FunCaptcha → bấm XÁC MINH."
         "geetest" -> "Kéo slider / chọn ảnh GeeTest → bấm XÁC MINH."
-        "slider" -> "Kéo thanh trượt cho khớp → bấm XÁC MINH."
-        "cloudflare_js" -> "Chờ Cloudflare xác minh (~5s)."
-        "image" -> "Nhập chữ/số trong ảnh captcha vào ô bên dưới → bấm XÁC MINH."
-        "text" -> "Nhập mã captcha vào ô bên dưới → bấm XÁC MINH."
-        else -> "Xử lý captcha trong WebView rồi bấm XÁC MINH."
+        "slider" -> "Kéo thanh trượt → bấm XÁC MINH."
+        "cloudflare_js" -> "Chờ Cloudflare (~5s)."
+        "image" -> "Nhập chữ/số trong ảnh → XÁC MINH."
+        "text" -> "Nhập mã captcha → XÁC MINH."
+        else -> "Xử lý captcha trong WebView → bấm XÁC MINH."
     }
 }
