@@ -67,40 +67,14 @@ class CaptchaOverlay(
             setPadding(0, dp(6), 0, dp(10))
         })
 
-        when (info.type) {
-            "text", "image" -> {
-                val input = EditText(ctx).apply {
-                    hint = "Nhập mã captcha"
-                    setHintTextColor(Color.GRAY); setTextColor(Color.WHITE); textSize = 13f
-                }
-                root.addView(input)
-                root.addView(Button(ctx).apply {
-                    text = "XÁC MINH"
-                    setTextColor(Color.BLACK)
-                    backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00E676"))
-                    setOnClickListener {
-                        val js = """
-                        (function(){
-                          const el = document.querySelector('${info.selector}');
-                          if (el) { el.value = '${input.text}'; el.dispatchEvent(new Event('input',{bubbles:true})); }
-                        })();
-                        """.trimIndent()
-                        (ctx as MainActivity).evaluate(js)
-                        fullDismiss(); onResolved()
-                    }
-                })
+        root.addView(Button(ctx).apply {
+            text = "XÁC MINH"
+            setTextColor(Color.BLACK)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00E676"))
+            setOnClickListener {
+                fullDismiss(); onResolved()
             }
-            else -> {
-                root.addView(Button(ctx).apply {
-                    text = "XÁC MINH"
-                    setTextColor(Color.BLACK)
-                    backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00E676"))
-                    setOnClickListener {
-                        fullDismiss(); onResolved()
-                    }
-                })
-            }
-        }
+        })
 
         root.addView(Button(ctx).apply {
             text = "ẨN BẢNG"
